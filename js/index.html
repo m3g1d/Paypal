@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Donacion me PayPal Sandbox</title>
+    <!-- Ngarkimi i Tailwind CSS për stilim të shpejtë dhe të bukur -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Ngarkimi i fontit Inter -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f7f9;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+<div id="app-container" class="bg-white p-8 md:p-10 rounded-xl shadow-2xl max-w-md w-full border border-gray-100">
+    <h1 class="text-3xl font-bold text-center text-blue-800 mb-6">Faqe Donacionesh Sandbox</h1>
+    <p class="text-center text-gray-600 mb-8">Demonstrim i integrimit të pagesave me PayPal.</p>
+
+    <!-- Forma e Donacionit -->
+    <div class="space-y-4 mb-8">
+        <div>
+            <label for="donation-name" class="block text-sm font-medium text-gray-700">Emri (Opsional)</label>
+            <input type="text" id="donation-name" placeholder="Emri juaj" class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+        </div>
+        <div>
+            <label for="donation-amount" class="block text-sm font-medium text-gray-700">Shuma e Donacionit (EUR)</label>
+            <input type="number" id="donation-amount" value="5.00" min="1.00" step="0.01" required
+                   class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 text-lg font-semibold transition duration-150">
+        </div>
+        <button id="start-donation-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg shadow-lg transform transition duration-200 hover:scale-[1.01]">
+            Vazhdo me Pagesën
+        </button>
+    </div>
+
+    <!-- Seksioni i butonit të PayPal (i fshehur derisa të klikohet butoni i mësipërm) -->
+    <div id="paypal-button-container" class="hidden">
+        <!-- Butonat e gjeneruar nga PayPal do të shfaqen këtu -->
+    </div>
+
+    <!-- Seksioni i mesazhit të konfirmimit -->
+    <div id="message-area" class="mt-8 p-4 rounded-lg text-center font-medium hidden"></div>
+
+</div>
+
+<!--
+    Ngarkimi i PayPal JavaScript SDK.
+    Klienti ID juaj (Sandbox) është vendosur direkt këtu.
+    Shtojmë gjithashtu një data-client-token bosh për të parandaluar gabimet e kontekstit të dritares (window host error).
+-->
+<script id="paypal-sdk"
+        src="https://www.paypal.com/sdk/js?client-id=Acg2z8Axcd7QqbEKH6YNJ77i6xdW8sM7_7tGl18FMluEufYp5F0U2S2tb4Hz3H1aAG7ctOSXX6xVPsVb&currency=EUR"
+        data-sdk-integration-source="button-factory"
+        data-client-token="">
+</script>
+
+<script>
+    // Ruajmë Client ID-në në JS vetëm për referencë, nuk ndikon në ngarkimin e SDK
+    const PAYPAL_CLIENT_ID = "Acg2z8Axcd7QqbEKH6YNJ77i6xdW8sM7_7tGl18FMluEufYp5F0U2S2tb4Hz3H1aAG7ctOSXX6xVPsVb";
+
+    const appContainer = document.getElementById('app-container');
+    const startDonationBtn = document.getElementById('start-donation-btn');
+    const paypalButtonContainer = document.getElementById('paypal-button-container');
+    const donationAmountInput = document.getElementById('donation-amount');
+    const messageArea = document.getElementById('message-area');
+
+    // Funksioni për shfaqjen e mesazhit (konfirmim/gabim)
+    function showMessage(text, isSuccess) {
+        messageArea.textContent = text;
+        messageArea.className = `mt-8 p-4 rounded-lg text-center font-medium ${isSuccess ? 'bg-green-100 text-green-700 border border-green-300' : 'bg-red-100 text-red-700 border border-red-300'} block`;
+
+        // Fsheh formën dhe butonin e PayPal
+        appContainer.classList.add('hidden');
+    }
+
+    // Funksioni kryesor për të nisur pagesën kur klikohet butoni
+    startDonationBtn.addEventListener('click', () => {
+        const amount = donationAmountInput.value;
+        if (amount <= 0) {
+            showMessage("Ju lutemi vendosni një shumë valide donacioni.", false);
+            return;
+        }
+
+        // Fsheh butonin fillestar dhe shfaq atë të PayPal
+        startDonationBtn.classList.add('hidden');
+        paypalButtonContainer.classList.remove('hidden');
+
+        // Krijon butonin e PayPal
+        renderPayPalButtons(amount);
+    });
+
+    // Krijimi dhe renderimi i butonave të PayPal
+    function renderPayPalButtons(amount) {
+        // Kontrollon nëse libraria e PayPal është ngarkuar
+        if (typeof paypal === 'undefined') {
+            console.error("PayPal SDK nuk është ngarkuar. Kontrolloni Client ID.");
+            showMessage("Gabim: PayPal SDK nuk u ngarkua. Kontrolloni Client ID.", false);
+            return;
+        }
+
+        // Renderimi i butonave
+        paypal.Buttons({
+            // 1. Krijimi i Porosisë (Order): Dërgohet shuma e donacionit
+            createOrder: function(data, actions) {
+                console.log(`Krijohet porosia për shuma: ${amount} EUR`);
+                return actions.order.create({
+                    purchase_units: [{
+                        amount: {
+                            value: amount,
+                            currency_code: 'EUR'
+                        },
+                        description: 'Donacion për kauzën e testimit të integrimit me PayPal Sandbox'
+                    }]
+                });
+            },
+
+            // 2. Kapja/Konfirmimi i Porosisë (Capture): Pagesa është autorizuar nga përdoruesi
+            onApprove: function(data, actions) {
+                return actions.order.capture().then(function(details) {
+                    // Kjo ekzekutohet pas pagesës së suksesshme në dritaren e PayPal
+                    console.log('Transaksion i kryer me sukses:', details);
+                    const transactionId = details.id;
+                    const payerName = details.payer.name.given_name;
+
+                    // Shfaq mesazhin e konfirmimit (detyrë e kërkuar)
+                    showMessage(
+                        `Donacion i kryer me sukses, ${payerName}! Kodi i Transaksionit: ${transactionId}. Kontrolloni llogaritë tuaja Sandbox.`,
+                        true
+                    );
+
+                    // OPSIONALE: Ruajtja e informacionit
+                    saveTransactionLocally(details);
+                });
+            },
+
+            // 3. Gabimi ose Anullimi
+            onError: function(err) {
+                console.error('Gabim gjatë transaksionit:', err);
+                showMessage('Gabim gjatë procesit të pagesës. Ju lutemi provoni përsëri.', false);
+
+                // Rindërton UI-në në gjendjen fillestare
+                paypalButtonContainer.classList.add('hidden');
+                startDonationBtn.classList.remove('hidden');
+            },
+
+            onCancel: function(data) {
+                console.log('Pagesa u anullua nga përdoruesi.', data);
+                showMessage('Pagesa u anullua. Ju faleminderit gjithsesi!', false);
+
+                // Rindërton UI-në në gjendjen fillestare
+                paypalButtonContainer.classList.add('hidden');
+                startDonationBtn.classList.remove('hidden');
+            }
+
+        }).render('#paypal-button-container'); // Renderon butonat në div-in tonë
+    }
+
+    // Funksion Opsional: Ruajtja e të dhënave në database lokale (localStorage si simulim)
+    function saveTransactionLocally(details) {
+        let transactions = JSON.parse(localStorage.getItem('paypal_transactions') || '[]');
+        const newTransaction = {
+            id: details.id,
+            status: details.status,
+            amount: details.purchase_units[0].amount.value,
+            currency: details.purchase_units[0].amount.currency_code,
+            payerEmail: details.payer.email_address,
+            time: new Date().toISOString()
+        };
+        transactions.push(newTransaction);
+        localStorage.setItem('paypal_transactions', JSON.stringify(transactions));
+
+        console.log('Transaksioni u ruajt në localStorage (simulim database):', newTransaction);
+    }
+
+</script>
+</body>
+</html>
